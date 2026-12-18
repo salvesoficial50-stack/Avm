@@ -10,6 +10,10 @@ pub enum AppError {
     Io(#[from] std::io::Error),
     #[error("{0}")]
     Msg(String),
+    #[error("Conta do YouTube não conectada.")]
+    NotConnected,
+    #[error("O Google recusou o login salvo. Reconecte sua conta.")]
+    InvalidGrant,
 }
 
 impl Serialize for AppError {

@@ -1,6 +1,11 @@
+pub mod auth;
 mod commands;
+mod commands_yt;
 pub mod db;
 pub mod error;
+pub mod secrets;
+pub mod sync;
+pub mod youtube;
 
 use tauri::Manager;
 
@@ -16,6 +21,15 @@ pub fn run() {
                 log::warn!("backup diário falhou: {e}");
             }
             app.manage(db);
+            let http = reqwest::Client::builder()
+                .user_agent(concat!("AVM/", env!("CARGO_PKG_VERSION")))
+                .timeout(std::time::Duration::from_secs(30))
+                .build()?;
+            app.manage(sync::Services {
+                auth: auth::Auth::new(std::sync::Arc::new(secrets::OsKeyring), http.clone()),
+                yt: youtube::YouTube::new(http),
+                sync_lock: tokio::sync::Mutex::new(()),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -31,6 +45,14 @@ pub fn run() {
             commands::library_set_override,
             commands::library_set_attributes,
             commands::app_info,
+            commands_yt::auth_status,
+            commands_yt::auth_configure,
+            commands_yt::auth_connect,
+            commands_yt::auth_disconnect,
+            commands_yt::sync_likes,
+            commands_yt::sync_last,
+            commands_yt::yt_search,
+            commands_yt::yt_videos_meta,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o AVM");
