@@ -167,3 +167,5 @@ input:focus { border-color: rgba(242, 165, 65, .5); }
 .why table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0; }
 .why td { padding: 3px 0; border-bottom: 1px solid var(--line); }
 .why td:last-child { text-align: right; }
+.screen.anchored { right: auto; bottom: auto; aspect-ratio: auto; padding: 0; background: none; box-shadow: none; border-radius: 0; }
+.screen.anchored .screen-frame { border-radius: 8% / 10%; }

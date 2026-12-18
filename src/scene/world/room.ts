@@ -194,7 +194,7 @@ export function buildRoom(): RoomHandles {
   // gaveteiros e caixas de discos sob a bancada
   for (const x of [-1.75, -0.35, 1.05]) group.add(box(0.5, benchH - 0.07, benchD - 0.04, m.darkWood, x, 0, minZ + 0.12 + benchD / 2, 2));
   const crate = ps1Material({ map: T.floorWood, color: 0x8a7766 });
-  for (const [x, z] of [[-1.05, minZ + 0.38], [0.35, minZ + 0.38], [maxX - 0.37, minZ + 1.05], [maxX - 0.37, minZ + 1.6]] as const) {
+  for (const [x, z] of [[-1.05, minZ + 0.38], [maxX - 0.37, minZ + 1.05], [maxX - 0.37, minZ + 1.6]] as const) {
     group.add(box(0.42, 0.3, 0.36, crate, x, 0, z));
     const recs = box(0.38, 0.29, 0.3, m.spines, x, 0.02, z);
     recs.rotation.y = Math.PI / 2;
@@ -218,22 +218,46 @@ export function buildRoom(): RoomHandles {
 
   // pontos de ancoragem: vitrola e TV (modelos dependem das referências visuais)
   const turntable = new THREE.Object3D();
-  turntable.position.set(maxX - 0.37, benchH, minZ + 0.62 + 1.45);
-  turntable.rotation.y = -Math.PI / 2 + 0.5;
+  // móvel de discos dedicado à vitrola, à frente da janela, voltado para quem está na cama
+  const consoleH = 0.62;
+  const consoleG = new THREE.Group();
+  consoleG.position.set(0.62, 0, -0.98);
+  consoleG.rotation.y = -0.38;
+  consoleG.add(box(1.0, 0.04, 0.44, m.darkWood, 0, consoleH - 0.04, 0, 3));
+  consoleG.add(box(0.04, consoleH - 0.04, 0.44, m.darkWood, -0.48, 0, 0));
+  consoleG.add(box(0.04, consoleH - 0.04, 0.44, m.darkWood, 0.48, 0, 0));
+  consoleG.add(box(0.92, 0.03, 0.42, m.darkWood, 0, 0.06, 0));
+  consoleG.add(box(0.96, consoleH - 0.06, 0.02, m.darkWood, 0, 0.02, -0.21));
+  consoleG.add(box(0.02, consoleH - 0.1, 0.4, m.darkWood, 0.02, 0.06, 0));
+  for (const x of [-0.24, 0.25]) {
+    const lp = box(0.42, 0.33, 0.36, m.spines, x, 0.09, 0.01);
+    lp.rotation.y = Math.PI / 2;
+    consoleG.add(lp);
+  }
+  // capa de disco encostada ao lado
+  const sleeve = box(0.31, 0.31, 0.006, ps1Material({ map: T.posters[6] }), 0.66, 0, 0.12);
+  sleeve.rotation.set(-0.18, 0.5, 0);
+  consoleG.add(sleeve);
+  group.add(consoleG);
+  turntable.position.set(-0.05, consoleH, 0.0);
+  consoleG.add(turntable);
   const tv = new THREE.Object3D();
-  tv.position.set(-0.75, benchH, minZ + 0.38);
-  tv.rotation.y = 0.32;
-  group.add(turntable, tv);
+  tv.position.set(-0.72, benchH, minZ + 0.36);
+  tv.rotation.y = -0.18;
+  group.add(tv);
 
   // equipamento: amplificador com LEDs, teclado, livros
-  group.add(box(0.42, 0.1, 0.3, m.black, 0.55, benchH, minZ + 0.36));
-  group.add(box(0.012, 0.012, 0.01, m.led, 0.4, benchH + 0.06, minZ + 0.21));
-  group.add(box(0.012, 0.012, 0.01, m.ledGreen, 0.44, benchH + 0.06, minZ + 0.21));
-  group.add(box(0.46, 0.02, 0.16, m.metal, 0.0, benchH, minZ + 0.52));
-  const bookStack = box(0.3, 0.12, 0.2, m.books, 1.35, benchH, minZ + 0.34);
+  // amplificador (à direita da vitrola) e teclado
+  group.add(box(0.36, 0.1, 0.28, m.black, 1.3, benchH, minZ + 0.34));
+  group.add(box(0.012, 0.012, 0.01, m.led, 1.17, benchH + 0.06, minZ + 0.2));
+  group.add(box(0.012, 0.012, 0.01, m.ledGreen, 1.21, benchH + 0.06, minZ + 0.2));
+  const kb = box(0.42, 0.02, 0.14, m.metal, 0.02, benchH, minZ + 0.5);
+  kb.rotation.y = -0.1;
+  group.add(kb);
+  const bookStack = box(0.3, 0.12, 0.2, m.books, maxX - 0.37, benchH, minZ + 1.5);
   bookStack.rotation.y = 0.2;
   group.add(bookStack);
-  group.add(box(0.22, 0.2, 0.18, m.metal, 1.75, benchH, minZ + 0.34)); // rádio/caixa
+  group.add(box(0.22, 0.2, 0.18, m.metal, 1.78, benchH, minZ + 0.34)); // rádio/caixa
 
   // ---------- cama baixa ----------
   const bedX = -1.72, bedZ = -0.3, bedW = 1.55, bedL = 2.05;
@@ -256,15 +280,15 @@ export function buildRoom(): RoomHandles {
   group.add(blob);
 
   // ---------- criado-mudo e luminária âmbar ----------
-  const nsX = -0.62, nsZ = -1.15;
-  group.add(box(0.42, 0.42, 0.4, m.darkWood, nsX, 0, nsZ, 2));
+  // luminária âmbar sobre a bancada, entre a TV e a vitrola
+  const nsX = -0.2, nsZ = minZ + 0.36;
   const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.25, 6), m.metal);
-  lampBase.position.set(nsX, 0.55, nsZ);
+  lampBase.position.set(nsX, benchH + 0.125, nsZ);
   const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 0.2, 7, 1, true), m.lampShade);
-  shade.position.set(nsX, 0.75, nsZ);
+  shade.position.set(nsX, benchH + 0.33, nsZ);
   group.add(lampBase, shade);
   const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.08, 6), ps1Material({ color: 0xd8d0c0 }));
-  mug.position.set(nsX + 0.13, 0.46, nsZ + 0.12);
+  mug.position.set(nsX + 0.16, benchH + 0.04, nsZ + 0.1);
   group.add(mug);
 
   // ---------- parede de pôsteres (esquerda) ----------
@@ -319,7 +343,7 @@ export function buildRoom(): RoomHandles {
     group,
     anchors: { turntable, tv },
     lights: {
-      lamp: new THREE.Vector3(-0.62, 0.8, -1.15),
+      lamp: new THREE.Vector3(-0.2, benchH + 0.32, minZ + 0.42),
       benchGlow: new THREE.Vector3(0.5, benchH + 0.15, minZ + 0.45),
       cityFill: new THREE.Vector3(0.2, 1.6, minZ - 0.6),
       cityFill2: new THREE.Vector3(maxX + 0.6, 1.6, -0.6),
