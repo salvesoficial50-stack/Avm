@@ -1,27 +1,77 @@
+import { usePlayer, player } from "../player/youtube";
+import { playback, usePlayback } from "../app/playback";
+import { backend } from "../platform/backend";
 import { Icon } from "./icons";
+import { fmtTime } from "./format";
 
-/** Barra do player. Os controles só ficam ativos quando há reprodução real (etapa 5). */
 export function PlayerBar() {
+  const p = usePlayer();
+  const pb = usePlayback();
+  const cur = pb.current;
+  const pct = p.duration ? (p.currentTime / p.duration) * 100 : 0;
+  const has = !!cur && p.ready;
   return (
     <footer className="player">
       <div className="player-track">
-        <div className="cover empty" />
+        <div className={`cover ${cur?.thumbnailUrl ? "" : "empty"}`} style={cur?.thumbnailUrl ? { backgroundImage: `url(${cur.thumbnailUrl})` } : undefined} />
         <div className="meta">
-          <div className="title">Nada tocando</div>
-          <div className="artist">Conecte sua conta do YouTube em Configurações</div>
+          <div className="title" title={cur?.title}>{cur?.title ?? "Nada tocando"}</div>
+          <div className="artist">
+            {pb.notice ? <span className="warn">{pb.notice}</span> : cur ? (
+              <>
+                {cur.artist}
+                {!pb.currentIsLibrary && <span className="badge" title="Fora das suas curtidas: não influencia recomendações">fora da biblioteca</span>}
+              </>
+            ) : "Escolha algo na biblioteca ou dê play"}
+          </div>
         </div>
       </div>
       <div className="player-center">
         <div className="controls">
-          <button disabled aria-label="Anterior"><Icon name="prev" /></button>
-          <button disabled className="play" aria-label="Reproduzir"><Icon name="play" size={20} /></button>
-          <button disabled aria-label="Próxima"><Icon name="next" /></button>
+          <button disabled={!has} onClick={() => playback.prev()} aria-label="Anterior" title="Anterior"><Icon name="prev" /></button>
+          <button
+            className="play"
+            disabled={!p.ready}
+            onClick={() => (cur ? player.toggle() : playback.next(false))}
+            aria-label={p.phase === "playing" ? "Pausar" : "Reproduzir"}
+            title={p.phase === "playing" ? "Pausar" : "Reproduzir"}
+          >
+            <Icon name={p.phase === "playing" ? "pause" : "play"} size={20} />
+          </button>
+          <button disabled={!p.ready} onClick={() => playback.next(true)} aria-label="Próxima" title="Próxima"><Icon name="next" /></button>
         </div>
-        <div className="progress"><span>0:00</span><div className="bar"><div style={{ width: "0%" }} /></div><span>0:00</span></div>
+        <div className="progress">
+          <span>{fmtTime(p.currentTime)}</span>
+          <div
+            className="bar"
+            role="slider"
+            aria-label="Progresso"
+            aria-valuemin={0}
+            aria-valuemax={Math.round(p.duration)}
+            aria-valuenow={Math.round(p.currentTime)}
+            onClick={(e) => {
+              if (!p.duration) return;
+              const r = e.currentTarget.getBoundingClientRect();
+              player.seek(((e.clientX - r.left) / r.width) * p.duration);
+            }}
+          >
+            <div style={{ width: `${pct}%` }} />
+          </div>
+          <span>{fmtTime(p.duration)}</span>
+        </div>
       </div>
       <div className="player-right">
-        <div className="up-next"><span className="label">A seguir</span><span className="value">—</span></div>
-        <label className="volume"><Icon name="volume" /><input type="range" min={0} max={100} defaultValue={70} disabled aria-label="Volume" /></label>
+        <div className="up-next" title={pb.upNext ? `${pb.upNext.title} · ${pb.upNext.artist}` : undefined}>
+          <span className="label">A seguir</span>
+          <span className="value">{pb.upNext ? `${pb.upNext.title} · ${pb.upNext.artist}` : "—"}</span>
+        </div>
+        <label className="volume">
+          <Icon name="volume" />
+          <input
+            type="range" min={0} max={100} value={p.volume} disabled={!p.ready} aria-label="Volume"
+            onChange={(e) => { player.setVolume(+e.target.value); backend.settingsSet("player.volume", +e.target.value).catch(() => {}); }}
+          />
+        </label>
       </div>
     </footer>
   );

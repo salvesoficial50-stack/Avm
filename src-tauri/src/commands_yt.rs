@@ -109,3 +109,62 @@ pub async fn yt_videos_meta(db: State<'_, Db>, s: State<'_, Services>, ids: Vec<
     sync::add_quota(&db, "default", cost)?;
     Ok(videos.iter().map(crate::youtube::video_to_meta).collect())
 }
+
+pub struct EnrichState {
+    pub mb: crate::enrich::MusicBrainz,
+    pub running: std::sync::atomic::AtomicBool,
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EnrichProgress {
+    done: usize,
+    matched: usize,
+    remaining: usize,
+}
+
+/// Processa até `limit` faixas pendentes no MusicBrainz (1 req/s). Emite "enrich-progress".
+/// Faixas sem correspondência também são marcadas, para não serem consultadas de novo a cada execução.
+#[tauri::command]
+pub async fn enrich_run(app: AppHandle, db: State<'_, Db>, e: State<'_, EnrichState>, limit: i64) -> AppResult<usize> {
+    use std::sync::atomic::Ordering;
+    if e.running.swap(true, Ordering::SeqCst) {
+        return Err(AppError::Msg("Identificação musical já em andamento.".into()));
+    }
+    let result: AppResult<usize> = async {
+        let todo = crate::enrich::pending(&db, limit)?;
+        let mut artist_cache: std::collections::HashMap<String, Vec<(String, i64)>> = Default::default();
+        let (mut done, mut matched) = (0, 0);
+        for (video_id, artist, title) in &todo {
+            match e.mb.find(artist, title).await {
+                Ok(Some(rec)) => {
+                    let tmp = crate::enrich::to_attributes(video_id, &rec, &artist_cache);
+                    let needs_artist = !tmp.iter().any(|a| a.kind == "genre");
+                    if needs_artist {
+                        if let Some(first) = tmp.iter().find(|a| a.kind == "artist") {
+                            if !artist_cache.contains_key(&first.value) {
+                                let g = e.mb.artist_genres(&first.value).await.unwrap_or_default();
+                                artist_cache.insert(first.value.clone(), g);
+                            }
+                        }
+                    }
+                    let attrs = crate::enrich::to_attributes(video_id, &rec, &artist_cache);
+                    db.attributes_replace(video_id, crate::enrich::SOURCE, &attrs)?;
+                    matched += 1;
+                }
+                Ok(None) => {}
+                Err(err) => {
+                    log::warn!("MusicBrainz falhou para {video_id}: {err}");
+                    continue; // não marca: tenta de novo numa próxima execução
+                }
+            }
+            db.mark_enriched(video_id)?;
+            done += 1;
+            let _ = app.emit("enrich-progress", EnrichProgress { done, matched, remaining: todo.len() - done });
+        }
+        Ok(matched)
+    }
+    .await;
+    e.running.store(false, Ordering::SeqCst);
+    result
+}

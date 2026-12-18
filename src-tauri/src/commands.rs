@@ -47,8 +47,21 @@ pub fn library_set_override(db: State<Db>, video_id: String, value: Option<Strin
 }
 #[tauri::command]
 pub fn library_set_attributes(db: State<Db>, video_id: String, source: String, attributes: Vec<AttributeRow>) -> AppResult<()> {
-    db.attributes_replace(&video_id, &source, &attributes)?;
-    db.mark_enriched(&video_id)
+    if source == crate::enrich::SOURCE || source == "user" {
+        return Err(crate::error::AppError::Msg("origem reservada".into()));
+    }
+    db.attributes_replace(&video_id, &source, &attributes)
+}
+
+/// Você confirma ou rejeita um atributo (ex.: um estilo errado). Fica registrado e sobrevive a novas identificações.
+#[tauri::command]
+pub fn attribute_set_validation(db: State<Db>, video_id: String, kind: String, value: String, validation: String) -> AppResult<()> {
+    if validation != "user_confirmed" && validation != "rejected" {
+        return Err(crate::error::AppError::Msg("validação inválida".into()));
+    }
+    let c = db.conn.lock().unwrap();
+    c.execute("UPDATE track_attributes SET validation=?4 WHERE video_id=?1 AND kind=?2 AND value=?3", rusqlite::params![video_id, kind, value, validation])?;
+    Ok(())
 }
 #[tauri::command]
 pub fn app_info() -> serde_json::Value {

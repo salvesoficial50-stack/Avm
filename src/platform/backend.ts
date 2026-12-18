@@ -56,6 +56,15 @@ export interface TrackRow {
   attributes: AttributeRow[];
 }
 
+export interface AuthStatus { configured: boolean; connected: boolean; needsReconnect: boolean; }
+export interface SyncDiff { total: number; added: string[]; removed: string[]; relinked: string[]; updated: number; }
+export interface SyncRun { startedAt: string; finishedAt: string | null; status: string; total: number | null; added: number | null; removed: number | null; error: string | null; }
+export interface SearchResult { videoId: string; title: string; channelTitle: string; thumbnailUrl: string | null; publishedAt: string | null; }
+export interface VideoMeta {
+  videoId: string; title: string; channelTitle: string | null; description: string | null; categoryId: string | null;
+  topicCategories: string[]; tags: string[]; durationSec: number | null; thumbnailUrl: string | null; embeddable: boolean | null; available: boolean;
+}
+
 export const backend = {
   appInfo: () => call<{ version: string; schema: number }>("app_info"),
   settingsGet: <T>(key: string) => call<T | null>("settings_get", { key }),
@@ -67,4 +76,25 @@ export const backend = {
   playsRecent: (limit: number) => call<PlayRow[]>("plays_recent", { limit }),
   libraryList: (includeUnliked = false) => call<TrackRow[]>("library_list", { includeUnliked }),
   librarySetOverride: (videoId: string, value: "music" | "not_music" | null) => call<void>("library_set_override", { videoId, value }),
+  librarySetClassification: (videoId: string, cls: string, confidence: number, signals: unknown) =>
+    call<void>("library_set_classification", { videoId, cls, confidence, signals }),
+  librarySetAttributes: (videoId: string, source: string, attributes: AttributeRow[]) => call<void>("library_set_attributes", { videoId, source, attributes }),
+  attributeSetValidation: (videoId: string, kind: string, value: string, validation: "user_confirmed" | "rejected") =>
+    call<void>("attribute_set_validation", { videoId, kind, value, validation }),
+  authStatus: () => call<AuthStatus>("auth_status"),
+  authConfigure: (clientId: string, clientSecret: string) => call<void>("auth_configure", { clientId, clientSecret }),
+  authConnect: () => call<void>("auth_connect"),
+  authDisconnect: () => call<void>("auth_disconnect"),
+  syncLikes: () => call<SyncDiff>("sync_likes"),
+  syncLast: () => call<SyncRun | null>("sync_last"),
+  search: (query: string, musicOnly: boolean) => call<SearchResult[]>("yt_search", { query, musicOnly }),
+  videosMeta: (ids: string[]) => call<VideoMeta[]>("yt_videos_meta", { ids }),
+  enrichRun: (limit: number) => call<number>("enrich_run", { limit }),
 };
+
+/** Eventos emitidos pelo backend. */
+export async function onBackendEvent<T>(name: "sync-progress" | "enrich-progress", cb: (payload: T) => void): Promise<() => void> {
+  if (!isDesktop()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<T>(name, (e) => cb(e.payload));
+}

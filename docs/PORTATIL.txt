@@ -1,0 +1,7 @@
+AVM — versão portátil (Windows 10/11, 64 bits)
+
+1. Extraia a pasta em qualquer lugar e execute AVM.exe.
+2. Requer o Microsoft Edge WebView2 Runtime (já vem no Windows 11 e na maioria dos Windows 10 atualizados).
+   Se o app não abrir, instale-o: https://developer.microsoft.com/microsoft-edge/webview2/
+3. Os dados (biblioteca, histórico, preferências) ficam em %APPDATA%\app.avm.player, com backups diários em "backups".
+   O login do Google fica no Cofre de Credenciais do Windows, nunca em arquivo.
