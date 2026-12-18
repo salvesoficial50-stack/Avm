@@ -13,7 +13,8 @@ export const ROOM = { minX: -2.6, maxX: 2.6, minZ: -2.1, maxZ: 2.1, height: 2.9,
 export interface RoomHandles {
   group: THREE.Group;
   anchors: { turntable: THREE.Object3D; tv: THREE.Object3D };
-  lights: { lamp: THREE.Vector3; benchGlow: THREE.Vector3; cityFill: THREE.Vector3; cityFill2: THREE.Vector3 };
+  lights: { lamp: THREE.Vector3; benchGlow: THREE.Vector3; cityFill: THREE.Vector3; cityFill2: THREE.Vector3; neon: THREE.Vector3; strip: THREE.Vector3 };
+  neonEmissive: { value: number };
   glassMaterials: THREE.ShaderMaterial[];
   rainMaterials: THREE.ShaderMaterial[];
   lampEmissive: { value: number };
@@ -213,7 +214,7 @@ export function buildRoom(): RoomHandles {
     s.position.set(x, benchH, z); s.rotation.y = ry;
     group.add(s);
   };
-  speaker(-1.6, minZ + 0.36, 0.25);
+  speaker(-1.75, minZ + 0.36, 0.25);
   speaker(maxX - 0.37, minZ + 0.36 + 0.9, -Math.PI / 2 + 0.35);
 
   // pontos de ancoragem: vitrola e TV (modelos dependem das referências visuais)
@@ -336,6 +337,48 @@ export function buildRoom(): RoomHandles {
   group.add(cable([new THREE.Vector3(maxX - 0.1, height, 0.6), new THREE.Vector3(maxX - 0.25, 1.7, 0.3), new THREE.Vector3(maxX - 0.3, 1.0, -0.2), new THREE.Vector3(maxX - 0.35, benchH + 0.02, -0.4)], m.cable));
   group.add(cable([new THREE.Vector3(-1.6, benchH + 0.1, minZ + 0.4), new THREE.Vector3(-1.4, 0.05, minZ + 0.7), new THREE.Vector3(-0.6, 0.01, minZ + 0.8), new THREE.Vector3(0.3, benchH, minZ + 0.45)], m.cable));
 
+  // ---------- neon interno ----------
+  const neonEmissive = { value: 1 };
+  const neonPink = ps1Material({ color: 0x220010, emissive: 0xff2e88, emissiveScale: neonEmissive });
+  const neonCyan = ps1Material({ color: 0x002022, emissive: 0x1ee8ff, emissiveScale: neonEmissive });
+  const neon = new THREE.Group();
+  const tube = (mat: THREE.Material, x: number, y: number, w: number, h: number) => { const t = new THREE.Mesh(new THREE.BoxGeometry(0.02, h, w), mat); t.position.set(0, y, x); neon.add(t); };
+  // "glifo" abstrato de tubos + moldura retangular
+  tube(neonPink, -0.28, 0.0, 0.02, 0.5); tube(neonPink, -0.18, 0.2, 0.22, 0.02); tube(neonPink, -0.18, -0.02, 0.22, 0.02); tube(neonPink, -0.08, 0.0, 0.02, 0.42);
+  tube(neonPink, 0.08, 0.22, 0.2, 0.02); tube(neonPink, 0.08, 0.0, 0.02, 0.44); tube(neonPink, 0.06, -0.2, 0.2, 0.02); tube(neonPink, 0.24, 0.05, 0.02, 0.3);
+  tube(neonCyan, 0.0, 0.33, 0.72, 0.015); tube(neonCyan, 0.0, -0.33, 0.72, 0.015); tube(neonCyan, -0.36, 0.0, 0.015, 0.66); tube(neonCyan, 0.36, 0.0, 0.015, 0.66);
+  const neonBack = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.74, 0.78), m.black);
+  neonBack.position.x = -0.02;
+  neon.add(neonBack);
+  // pendurado na travessa da janela, acima da TV, virado para o quarto
+  neon.position.set(-0.95, 1.95, minZ + 0.1);
+  neon.rotation.y = -Math.PI / 2 + 0.12;
+  group.add(neon);
+
+  // ---------- fita de LED sob a bancada (ciano) ----------
+  const stripMat = ps1Material({ color: 0x001a1c, emissive: 0x1ee8ff, emissiveScale: neonEmissive });
+  group.add(box(maxX - 0.12 - benchFrontX0, 0.012, 0.012, stripMat, (benchFrontX0 + maxX - 0.12) / 2, benchH - 0.07, minZ + 0.12 + benchD));
+  group.add(box(0.012, 0.012, 2.2, stripMat, maxX - 0.12 - benchD, benchH - 0.07, minZ + 0.62 + 1.1));
+
+  // ---------- monitor-terminal ao lado da TV (texto verde) ----------
+  const termTex = (() => {
+    const c = document.createElement("canvas"); c.width = 48; c.height = 36;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#031006"; g.fillRect(0, 0, 48, 36);
+    for (let y = 3; y < 34; y += 3) { g.fillStyle = y % 9 === 0 ? "#7dffb0" : "#2bff9a"; g.fillRect(2, y, 4 + ((y * 37) % 38), 1); }
+    g.fillStyle = "#2bff9a"; g.fillRect(2, 33, 3, 2);
+    const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    return t;
+  })();
+  const term = new THREE.Group();
+  term.add(box(0.3, 0.26, 0.28, m.black, 0, 0, 0));
+  const termScreen = plane(0.24, 0.18, ps1Material({ map: termTex, color: 0x000000, emissive: 0xffffff, emissiveMap: termTex, emissiveScale: neonEmissive }));
+  termScreen.position.set(0, 0.13, 0.141);
+  term.add(termScreen);
+  term.position.set(-1.25, benchH, minZ + 0.36);
+  term.rotation.y = 0.12;
+  group.add(term);
+
   // luz do sol e iluminação do quarto ficam a cargo do sistema de luz (lighting.ts)
   void globals;
 
@@ -347,7 +390,10 @@ export function buildRoom(): RoomHandles {
       benchGlow: new THREE.Vector3(0.5, benchH + 0.15, minZ + 0.45),
       cityFill: new THREE.Vector3(0.2, 1.6, minZ - 0.6),
       cityFill2: new THREE.Vector3(maxX + 0.6, 1.6, -0.6),
+      neon: new THREE.Vector3(-0.95, 1.85, minZ + 0.5),
+      strip: new THREE.Vector3(0.2, benchH - 0.15, minZ + 0.8),
     },
+    neonEmissive,
     glassMaterials,
     rainMaterials,
     lampEmissive,

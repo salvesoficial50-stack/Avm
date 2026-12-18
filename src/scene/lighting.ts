@@ -19,21 +19,21 @@ export const PRESETS: Record<keyof DayWeights, Preset> = {
     skyTop: 0x5d86b0, skyHorizon: 0xb9c6cf, fog: 0xa7b4bd, fogNear: 60, fogFar: 3800,
     sunDir: [0.45, 0.62, -0.64], sunColor: 0xfff1dc, sunIntensity: 0.95,
     skyAmbient: 0x7d8896, groundAmbient: 0x3a3634, interiorAmbient: 0x30343c,
-    cityLit: 0.04, windowGlow: 0.2, neon: 0.25, streets: 0, dayReflect: 0x8fa3b4,
+    cityLit: 0.06, windowGlow: 0.3, neon: 0.55, streets: 0.1, dayReflect: 0x8fa3b4,
     lamp: 0, led: 0.5, cityFill: 0.25, glassOpacity: 0.1, moon: 0,
   },
   dusk: {
-    skyTop: 0x2c3a63, skyHorizon: 0xd9825a, fog: 0x6e6274, fogNear: 50, fogFar: 2600,
+    skyTop: 0x241c4f, skyHorizon: 0xe0637a, fog: 0x6a4a78, fogNear: 50, fogFar: 2400,
     sunDir: [0.8, 0.12, -0.58], sunColor: 0xff9a5a, sunIntensity: 0.75,
     skyAmbient: 0x5a5470, groundAmbient: 0x2a2026, interiorAmbient: 0x2a2632,
-    cityLit: 0.32, windowGlow: 0.85, neon: 0.8, streets: 0.6, dayReflect: 0x806878,
+    cityLit: 0.38, windowGlow: 0.9, neon: 1.1, streets: 0.7, dayReflect: 0x806878,
     lamp: 0.7, led: 0.8, cityFill: 0.45, glassOpacity: 0.12, moon: 0.2,
   },
   night: {
-    skyTop: 0x070b17, skyHorizon: 0x1d2b3d, fog: 0x14202c, fogNear: 30, fogFar: 1900,
+    skyTop: 0x080816, skyHorizon: 0x3b1846, fog: 0x1f1530, fogNear: 30, fogFar: 1800,
     sunDir: [-0.3, 0.5, -0.8], sunColor: 0x1a2236, sunIntensity: 0.35,
     skyAmbient: 0x1b2433, groundAmbient: 0x0b0a10, interiorAmbient: 0x1d1d28,
-    cityLit: 0.55, windowGlow: 1, neon: 1.25, streets: 1, dayReflect: 0x1c2430,
+    cityLit: 0.6, windowGlow: 1, neon: 1.5, streets: 1, dayReflect: 0x1c2430,
     lamp: 1, led: 1, cityFill: 0.7, glassOpacity: 0.16, moon: 1,
   },
 };
@@ -53,8 +53,9 @@ export interface LightTargets {
   sky: { uTop: { value: THREE.Color }; uHorizon: { value: THREE.Color }; uSunDisc: { value: THREE.Color }; uMoon: { value: number } };
   city: { uniforms: { uLit: { value: number }; uWindowGlow: { value: number }; uDayReflect: { value: THREE.Color } }; neonScale: { value: number }; streetScale: { value: number } };
   room: {
-    lights: { lamp: THREE.Vector3; benchGlow: THREE.Vector3; cityFill: THREE.Vector3; cityFill2: THREE.Vector3 };
+    lights: { lamp: THREE.Vector3; benchGlow: THREE.Vector3; cityFill: THREE.Vector3; cityFill2: THREE.Vector3; neon: THREE.Vector3; strip: THREE.Vector3 };
     glassMaterials: THREE.ShaderMaterial[];
+    neonEmissive: { value: number };
     lampEmissive: { value: number };
     ledEmissive: { value: number };
   };
@@ -98,6 +99,10 @@ export function applyLighting(w: DayWeights, t: LightTargets, pulse = 0) {
   set(0, t.room.lights.lamp, 0xffa04a, lamp * 1.6, 4.6); // luminária âmbar: principal luz da noite
   set(1, t.room.lights.benchGlow, 0xff5a3a, 0.12 * t.room.ledEmissive.value + pulse * 0.1, 1.4); // equipamentos
   set(2, t.room.lights.cityFill, 0x6f9fd0, fill * 0.55, 4.2); // luz fria da cidade entrando pela janela
-  set(3, t.room.lights.cityFill2, 0xc0608a, fill * 0.3 * (w.night + w.dusk), 3.4); // reflexo dos letreiros
+  set(3, t.room.lights.cityFill2, 0xd04090, fill * 0.55 * (w.night + w.dusk), 3.8); // reflexo dos letreiros
+  const neonK = 0.45 + 0.55 * (w.night + w.dusk);
+  t.room.neonEmissive.value = neonK;
   for (let i = 4; i < C.length; i++) C[i].setRGB(0, 0, 0);
+  set(5, t.room.lights.neon, 0xff2e88, 0.75 * neonK, 2.6); // neon rosa interno
+  set(6, t.room.lights.strip, 0x1ee8ff, 0.35 * neonK, 2.2); // fita de LED ciano
 }

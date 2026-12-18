@@ -6,8 +6,9 @@ const host = document.getElementById("host")!;
 host.style.width = `${q.get("w") ?? 1280}px`;
 host.style.height = `${q.get("h") ?? 720}px`;
 const r = createRoomRenderer(host, { autoLoop: false });
-(window as any).shot = (hour: number, playing = false, progress = 0, frames = 1) => {
+(window as any).shot = (hour: number, playing = false, progress = 0, frames = 1, rain: number | null = null) => {
   r.setHourOverride(hour);
+  r.setRainOverride(rain);
   r.setPlayback({ playing, progress, mode: playing ? "playing" : progress > 0 ? "paused" : "off", thumbnailUrl: null });
   for (let i = 0; i < frames; i++) r.renderOnce();
   return (host.querySelector("canvas") as HTMLCanvasElement).toDataURL("image/png");

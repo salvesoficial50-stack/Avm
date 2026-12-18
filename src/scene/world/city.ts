@@ -90,8 +90,12 @@ function rng(seed: number) {
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
 
+export interface Building { x: number; z: number; w: number; d: number; h: number }
+
 export interface CityHandles {
   group: THREE.Group;
+  buildings: Building[];
+  nearTowers: Building[];
   uniforms: typeof cityUniforms;
   neonScale: { value: number };
   streetScale: { value: number };
@@ -173,28 +177,31 @@ export function buildCity(): CityHandles {
 
   // ---------- letreiros neon ----------
   const neonScale = { value: 0 };
-  const colors = ["#ff3b6b", "#27e1ff", "#ff5a2a", "#ff4fd8", "#ffd23d", "#43ff9b"];
+  const colors = ["#ff2e88", "#1ee8ff", "#ff3b3b", "#c040ff", "#ffd23d", "#2bff9a", "#ff6a1f", "#4f7bff"];
   const signs: { mat: THREE.ShaderMaterial; own: { value: number }; phase: number; flicker: boolean }[] = [];
-  const signTargets = [...nearTowers].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).slice(0, 18);
+  // várias placas por torre vizinha + placas na massa urbana até ~900 m
+  const mid = buildings.filter((b) => { const d = Math.hypot(b.x, b.z); return d > 260 && d < 900 && b.h > 70; });
+  const signTargets = [...nearTowers.flatMap((b) => [b, b, b]), ...mid.slice(0, 140)];
   signTargets.forEach((b, i) => {
-    const vertical = r() < 0.65;
+    const vertical = r() < 0.6;
     const col = colors[i % colors.length];
     const tex = neonSignTexture(300 + i, vertical, col);
     const own = { value: 0 };
     const mat = ps1Material({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveScale: own, interior: false, color: 0x333333 });
-    const sw = vertical ? 7 + r() * 4 : 26 + r() * 16, sh = vertical ? sw * 4 : sw / 4;
+    const big = Math.hypot(b.x, b.z) > 260 ? 1.6 : 1;
+    const sw = (vertical ? 7 + r() * 5 : 24 + r() * 20) * big, sh = vertical ? sw * 4 : sw / 4;
     const p = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), mat);
     // face voltada para o nosso prédio
     const toUs = new THREE.Vector2(-b.x, -b.z);
     const faceX = Math.abs(toUs.x) > Math.abs(toUs.y);
-    const y = STREET_Y + Math.min(b.h - sh / 2 - 4, 150 + r() * 120);
+    const y = STREET_Y + Math.max(sh / 2 + 10, Math.min(b.h - sh / 2 - 4, 40 + r() * (b.h - 40)));
     if (faceX) { p.position.set(b.x + Math.sign(toUs.x) * (b.w / 2 + 0.6), y, b.z + (r() - 0.5) * b.d * 0.5); p.rotation.y = Math.sign(toUs.x) * Math.PI / 2; }
     else { p.position.set(b.x + (r() - 0.5) * b.w * 0.5, y, b.z + Math.sign(toUs.y) * (b.d / 2 + 0.6)); p.rotation.y = toUs.y > 0 ? 0 : Math.PI; }
     group.add(p);
     signs.push({ mat, own, phase: r() * 10, flicker: r() < 0.2 });
   });
   // telões nas fachadas mais distantes (manchas de cor no horizonte)
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 260; i++) {
     const b = buildings[(r() * buildings.length) | 0];
     if (Math.hypot(b.x, b.z) < 260) continue;
     const col = new THREE.Color(colors[(r() * colors.length) | 0]);
@@ -244,6 +251,8 @@ export function buildCity(): CityHandles {
 
   return {
     group,
+    buildings,
+    nearTowers,
     uniforms: cityUniforms,
     neonScale,
     streetScale,
