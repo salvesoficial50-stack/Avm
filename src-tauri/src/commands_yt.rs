@@ -132,23 +132,15 @@ pub async fn enrich_run(app: AppHandle, db: State<'_, Db>, e: State<'_, EnrichSt
         return Err(AppError::Msg("Identificação musical já em andamento.".into()));
     }
     let result: AppResult<usize> = async {
+        crate::enrich::upgrade_if_needed(&db)?;
         let todo = crate::enrich::pending(&db, limit)?;
-        let mut artist_cache: std::collections::HashMap<String, Vec<(String, i64)>> = Default::default();
+        let mut artists: std::collections::HashMap<String, crate::enrich::ArtistInfo> = Default::default();
         let (mut done, mut matched) = (0, 0);
         for (video_id, artist, title) in &todo {
-            match e.mb.find(artist, title).await {
+            match e.mb.find(artist, title, &mut artists).await {
                 Ok(Some(rec)) => {
-                    let tmp = crate::enrich::to_attributes(video_id, &rec, &artist_cache);
-                    let needs_artist = !tmp.iter().any(|a| a.kind == "genre");
-                    if needs_artist {
-                        if let Some(first) = tmp.iter().find(|a| a.kind == "artist") {
-                            if !artist_cache.contains_key(&first.value) {
-                                let g = e.mb.artist_genres(&first.value).await.unwrap_or_default();
-                                artist_cache.insert(first.value.clone(), g);
-                            }
-                        }
-                    }
-                    let attrs = crate::enrich::to_attributes(video_id, &rec, &artist_cache);
+                    let ctx = e.mb.context(&rec, &mut artists).await;
+                    let attrs = crate::enrich::to_attributes(video_id, &rec, &ctx);
                     db.attributes_replace(video_id, crate::enrich::SOURCE, &attrs)?;
                     matched += 1;
                 }

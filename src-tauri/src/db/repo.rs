@@ -306,6 +306,21 @@ mod tests {
     }
 
     #[test]
+    fn manual_review_survives_sync_and_reclassification() {
+        let db = Db::open_in_memory().unwrap();
+        db.apply_liked_snapshot(&[v("a"), v("b")]).unwrap();
+        db.set_user_override("a", Some("music")).unwrap();
+        db.set_user_override("b", Some("not_music")).unwrap();
+        // nova sincronização e nova classificação automática (pior) não tocam na sua revisão
+        db.apply_liked_snapshot(&[v("a"), v("b")]).unwrap();
+        db.set_classification("a", "non_music", 0.1, &serde_json::json!([])).unwrap();
+        let t = db.tracks_list(false).unwrap();
+        let get = |id: &str| t.iter().find(|x| x.video_id == id).unwrap().user_override.clone();
+        assert_eq!(get("a").as_deref(), Some("music"));
+        assert_eq!(get("b").as_deref(), Some("not_music"));
+    }
+
+    #[test]
     fn plays_from_search_are_not_marked_as_library() {
         let db = Db::open_in_memory().unwrap();
         db.apply_liked_snapshot(&[v("liked")]).unwrap();

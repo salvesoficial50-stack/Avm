@@ -33,7 +33,7 @@ describe("descrição gerada automaticamente", () => {
 describe("título", () => {
   it("separa artista, música e participações, removendo marcadores", () => {
     expect(parseTitle("Eminem - Love The Way You Lie ft. Rihanna (Official Video)", "EminemVEVO"))
-      .toEqual({ artist: "Eminem", title: "Love The Way You Lie", featured: ["Rihanna"] });
+      .toEqual({ artist: "Eminem", title: "Love The Way You Lie", featured: ["Rihanna"], via: "dash" });
   });
   it("usa o canal Topic quando o título não tem artista", () => {
     expect(parseTitle("Numb", "Linkin Park - Topic").artist).toBe("Linkin Park");

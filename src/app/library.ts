@@ -5,7 +5,8 @@
  */
 import { useSyncExternalStore } from "react";
 import { backend, type AttributeRow, type TrackRow } from "../platform/backend";
-import { classifyTrack, displayInfo, toFeatures, youtubeAttributes, type LibraryTrack } from "../music/identify";
+import { classifyTrack, displayInfo, propagateArtistGenres, toFeatures, youtubeAttributes, YOUTUBE_DERIVED_SOURCES, type LibraryTrack } from "../music/identify";
+import type { ContentType } from "../music/classify";
 import { isRecommendable } from "../music/eligibility";
 import type { TrackFeatures } from "../music/types";
 
@@ -15,6 +16,8 @@ export interface LibItem {
   features: TrackFeatures;
   display: ReturnType<typeof displayInfo>;
   recommendable: boolean;
+  /** tipo de conteúdo (videoclipe, faixa de álbum, ao vivo, entrevista…) */
+  content: ContentType;
 }
 
 interface LibState {
@@ -37,7 +40,7 @@ export function rowToTrack(r: TrackRow): LibraryTrack {
   };
 }
 
-const YT_SOURCES = ["youtube_autogen", "youtube_title", "youtube_topic"] as const;
+const YT_SOURCES = YOUTUBE_DERIVED_SOURCES;
 
 /** Grava atributos do YouTube e classificação apenas quando mudaram (idempotente). */
 async function identifyAndClassify(rows: TrackRow[]): Promise<boolean> {
@@ -56,7 +59,8 @@ async function identifyAndClassify(rows: TrackRow[]): Promise<boolean> {
         attrsChanged = changed = true;
       }
     }
-    const c = classifyTrack({ ...t, attributes: attrsChanged ? [...r.attributes.filter((a) => !a.source.startsWith("youtube")), ...(fresh as AttributeRow[])] : r.attributes });
+    const derived = new Set<string>(YT_SOURCES);
+    const c = classifyTrack({ ...t, attributes: attrsChanged ? [...r.attributes.filter((a) => !derived.has(a.source)), ...(fresh as AttributeRow[])] : r.attributes });
     if (c.cls !== r.musicClass || Math.abs(c.confidence - r.musicConfidence) > 1e-6) {
       await backend.librarySetClassification(r.videoId, c.cls, c.confidence, c.signals);
       changed = true;
@@ -66,11 +70,14 @@ async function identifyAndClassify(rows: TrackRow[]): Promise<boolean> {
 }
 
 function build(rows: TrackRow[]): LibState {
-  const items: LibItem[] = rows.map((row) => {
+  const base = rows.map((row) => {
     const track = rowToTrack(row);
     const recommendable = isRecommendable({ liked: row.liked, available: row.available && row.embeddable !== false, cls: row.musicClass, userOverride: row.userOverride });
-    return { row, track, features: toFeatures(track), display: displayInfo(track), recommendable };
+    return { row, track, features: toFeatures(track), display: displayInfo(track), recommendable, content: classifyTrack(track).contentType };
   });
+  // estilos confirmados de um artista valem, com menos confiança, para as outras faixas dele sem estilo
+  const propagated = propagateArtistGenres(base.map((b) => b.features));
+  const items: LibItem[] = base.map((b, i) => ({ ...b, features: propagated[i] }));
   const liked = items.filter((i) => i.row.liked);
   return {
     loaded: true,

@@ -4,6 +4,10 @@ export type MetaSource =
   | "youtube_topic" // topicDetails.topicCategories
   | "youtube_title" // inferido do título/canal
   | "youtube_category"
+  | "youtube_tags" // tags e hashtags escritas pelo autor do vídeo (só estilos reconhecidos pela taxonomia)
+  | "youtube_channel" // artista deduzido do nome do canal
+  | "title_pattern" // convenção de título ("Rap do …")
+  | "library_artist" // estilos confirmados de outras faixas do mesmo artista na sua biblioteca
   | "musicbrainz"
   | "lastfm"
   | "user";
