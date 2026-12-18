@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { backend, isDesktop } from "../../platform/backend";
 import { account, useAccount } from "../../app/account";
 import { useLibrary } from "../../app/library";
+import { room, useRoom, type MonitorInfo } from "../../app/room";
+import { HOTKEYS } from "../../app/hotkeys";
 
 export function SettingsView() {
   const a = useAccount();
@@ -58,11 +60,46 @@ export function SettingsView() {
         {a.enriching && <p className="muted">Identificando no MusicBrainz… {a.enriching.done} feitas, {a.enriching.matched} reconhecidas</p>}
         {a.error && <p className="warn">{a.error}</p>}
       </section>
+      <RoomSettings />
       <section>
         <h3>Sobre</h3>
         <p className="muted">AVM {info?.version ?? "…"} · banco v{info?.schema ?? "…"}</p>
         <p className="muted">Metadados musicais: YouTube Data API e MusicBrainz. Reprodução pelo player oficial do YouTube.</p>
       </section>
     </div>
+  );
+}
+
+function RoomSettings() {
+  const r = useRoom();
+  const [mons, setMons] = useState<MonitorInfo[] | null>(null);
+  const [here, setHere] = useState<string | null>(null);
+  useEffect(() => {
+    room.monitors().then(setMons).catch(() => setMons([]));
+    room.currentKey().then(setHere).catch(() => {});
+  }, []);
+  const known = !r.monitor || mons?.some((m) => m.key === r.monitor);
+  return (
+    <section>
+      <h3>Modo Quarto</h3>
+      <div className="form">
+        <label>
+          Monitor
+          <select value={r.monitor ?? ""} onChange={(e) => room.setMonitor(e.target.value || null)}>
+            <option value="">O monitor onde a janela estiver</option>
+            {mons?.map((m) => <option key={m.key} value={m.key}>{m.label}{m.key === here ? " · janela aqui" : ""}</option>)}
+            {!known && <option value={r.monitor!}>Monitor salvo (desconectado)</option>}
+          </select>
+        </label>
+        {!known && <p className="warn small">O monitor escolhido não está conectado agora; o Modo Quarto usará o monitor da janela.</p>}
+        <label className="check"><input type="checkbox" checked={r.startImmersive} onChange={(e) => room.setStartImmersive(e.target.checked)} /> Abrir o AVM já no Modo Quarto</label>
+        <button className="btn ghost small" onClick={() => void room.enter()}>Entrar no Modo Quarto</button>
+      </div>
+      <h3>Atalhos</h3>
+      <dl className="hotkeys">
+        {HOTKEYS.flatMap((h) => [<dt key={h.keys}><kbd>{h.keys}</kbd></dt>, <dd key={h.keys + "-d"}>{h.action}</dd>])}
+      </dl>
+      <p className="muted small">No Modo Quarto, um duplo clique no quarto também sai.</p>
+    </section>
   );
 }

@@ -165,7 +165,7 @@ export function buildTv(): TvHandles {
     screenCorners() {
       screen.updateWorldMatrix(true, false);
       const hw = TV.screenW / 2, hh = TV.screenH / 2;
-      return [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]].map(([x, y]) => new THREE.Vector3(x, y, 0.018).applyMatrix4(screen.matrixWorld));
+      return [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]].map(([x, y]) => new THREE.Vector3(x, y, 0.006).applyMatrix4(screen.matrixWorld));
     },
     setThumbnail(url) {
       if (url === thumbUrl) return;

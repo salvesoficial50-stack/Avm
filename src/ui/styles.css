@@ -24,8 +24,8 @@ button:disabled { cursor: default; opacity: 0.35; }
 
 .app { position: relative; height: 100%; }
 
-/* cena 3D ocupa tudo atrás da interface */
-.stage { position: absolute; inset: 0 0 var(--player-h) 0; overflow: hidden; background: #000; }
+/* cena 3D ocupa a janela toda, atrás da interface (a câmera centraliza o quarto na área livre) */
+.stage { position: absolute; inset: 0; overflow: hidden; background: #000; }
 .stage canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 
 /* navegação lateral */
@@ -59,7 +59,7 @@ button:disabled { cursor: default; opacity: 0.35; }
 /* player */
 .player {
   position: absolute; left: 0; right: 0; bottom: 0; height: var(--player-h);
-  display: grid; grid-template-columns: minmax(180px, 1fr) minmax(260px, 1.4fr) minmax(160px, 1fr); align-items: center; gap: 16px;
+  display: grid; grid-template-columns: minmax(160px, 1fr) minmax(240px, 1.2fr) minmax(200px, 1.3fr); align-items: center; gap: 16px;
   padding: 0 18px; background: var(--glass-strong); border-top: 1px solid var(--line); z-index: 4;
 }
 .player-track { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -75,17 +75,19 @@ button:disabled { cursor: default; opacity: 0.35; }
 .progress { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 520px; font: 11px ui-monospace, Consolas, monospace; color: var(--muted); }
 .progress .bar { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 .progress .bar > div { height: 100%; background: var(--accent); }
-.player-right { display: flex; align-items: center; justify-content: flex-end; gap: 18px; min-width: 0; }
+.player-right { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
 .up-next { display: flex; flex-direction: column; min-width: 0; font-size: 12px; }
 .up-next .label { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; }
-.up-next .value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.up-next .value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+@media (max-width: 1250px) { .up-next { display: none; } }
+@media (max-width: 1060px) { .volume { display: none; } .room-enter span { display: none; } }
 .volume { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .volume input { width: 90px; accent-color: var(--accent); }
 
 /* janelas estreitas (segundo monitor em retrato, metade de tela) */
 @media (max-width: 900px) {
-  .player { grid-template-columns: 1fr auto; }
-  .player-right { display: none; }
+  .player { grid-template-columns: 1fr auto auto; }
+  .period-chip { display: none; }
 }
 @media (max-width: 720px) {
   :root { --panel-w: calc(100vw - var(--nav-w)); --player-h: 68px; }
@@ -97,22 +99,55 @@ button:disabled { cursor: default; opacity: 0.35; }
   .nav-btn { height: 32px; }
 }
 
-/* tela do player do YouTube: sempre visível, nada por cima, ≥ 200 px de altura */
+/* player oficial do YouTube encaixado na tela da TV (posição e perspectiva vêm da cena, por quadro) */
 .screen {
-  --screen-w: clamp(356px, 30vw, 560px);
-  position: absolute; right: 16px; bottom: calc(var(--player-h) + 16px); width: var(--screen-w); aspect-ratio: 16 / 9;
-  z-index: 5; padding: 8px; border-radius: 10px;
-  background: linear-gradient(160deg, #2b2a28, #171615); box-shadow: 0 10px 40px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .06);
+  position: absolute; left: 0; top: 0; width: 267px; height: 200px; transform-origin: 0 0;
+  z-index: 1; background: #000; overflow: hidden; border-radius: 3.5% / 4.5%;
+  opacity: 0; pointer-events: none; transition: opacity .35s ease;
 }
-.screen-frame { position: relative; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; background: #050607; }
+.screen.on { opacity: 1; pointer-events: auto; }
+.screen[data-fit="min"] { border-radius: 6px; box-shadow: 0 0 0 3px #1a1916, 0 8px 30px rgba(0,0,0,.6); }
 .screen-video, .screen-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.screen-idle { position: absolute; inset: 0; display: grid; place-items: center; font: 11px ui-monospace, Consolas, monospace; letter-spacing: 3px; color: #4b5058;
-  background: repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px); }
 @media (max-width: 720px) {
-  .screen { --screen-w: max(356px, calc(100vw - var(--nav-w) - 24px)); right: 12px; }
-  .panel { bottom: calc(var(--player-h) + var(--screen-w) * 9 / 16 + 40px); }
+  .panel { bottom: auto; height: 52vh; }
 }
-@media (max-height: 560px) { .screen { --screen-w: 356px; bottom: calc(var(--player-h) + 8px); } }
+
+/* Modo Quarto: só o quarto (nenhum elemento permanente) */
+.room-overlay { position: fixed; left: 0; top: 0; width: 0; height: 0; outline: none; z-index: 6; }
+.room-hint {
+  position: fixed; left: 50%; top: 18px; transform: translateX(-50%); white-space: nowrap;
+  padding: 7px 14px; border-radius: 8px; background: rgba(6, 7, 10, .72); color: var(--text);
+  font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .5px; pointer-events: none;
+  transition: opacity .6s ease;
+}
+.room-hint.fade { opacity: 0; }
+body.cursor-hidden, body.cursor-hidden * { cursor: none !important; }
+
+/* barra do player: discreta, sem repetir a imagem que já está na TV */
+.room-enter { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: 12.5px; color: var(--text); background: rgba(255,255,255,.07); white-space: nowrap; }
+.room-enter:hover { background: rgba(255,255,255,.13); }
+.env-quick { display: flex; align-items: center; gap: 4px; }
+.icon-btn.lit { color: var(--amber); }
+.period-chip { display: flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 7px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.period-chip:hover { color: var(--text); background: rgba(255,255,255,.06); }
+
+/* ambiente */
+.switch { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.05); color: var(--muted); text-align: left; }
+.switch.on { color: var(--text); background: rgba(242,165,65,.14); box-shadow: inset 0 0 0 1px rgba(242,165,65,.35); }
+.switch.on svg { color: var(--amber); }
+.switch span { flex: 1; }
+kbd { font: 10.5px ui-monospace, Consolas, monospace; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+.segmented { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 2px; border-radius: 9px; background: rgba(255,255,255,.05); }
+.segmented button { padding: 6px 4px; border-radius: 7px; font-size: 12px; color: var(--muted); }
+.segmented button.on { background: rgba(255,255,255,.12); color: var(--text); }
+.now-period { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.schedule { display: flex; flex-direction: column; gap: 8px; }
+.schedule label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.schedule label span { display: flex; align-items: center; gap: 6px; }
+.schedule input[type=time] { width: 110px; color-scheme: dark; }
+.hotkeys { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12.5px; margin: 0; }
+.hotkeys dd { margin: 0; color: var(--muted); }
+select { font: inherit; color: var(--text); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; color-scheme: dark; }
 
 /* formulários e botões */
 .form { display: flex; flex-direction: column; gap: 10px; }
@@ -167,5 +202,3 @@ input:focus { border-color: rgba(242, 165, 65, .5); }
 .why table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0; }
 .why td { padding: 3px 0; border-bottom: 1px solid var(--line); }
 .why td:last-child { text-align: right; }
-.screen.anchored { right: auto; bottom: auto; aspect-ratio: auto; padding: 0; background: none; box-shadow: none; border-radius: 0; }
-.screen.anchored .screen-frame { border-radius: 8% / 10%; }

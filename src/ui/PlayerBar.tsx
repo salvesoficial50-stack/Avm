@@ -1,8 +1,12 @@
+import { useEffect, useState } from "react";
 import { usePlayer, player } from "../player/youtube";
 import { playback, usePlayback } from "../app/playback";
 import { backend } from "../platform/backend";
 import { Icon } from "./icons";
 import { fmtTime } from "./format";
+import { environment, PERIOD_LABEL, useEnvironment } from "../app/environment";
+import { room } from "../app/room";
+import { ui } from "../app/store";
 
 export function PlayerBar() {
   const p = usePlayer();
@@ -10,10 +14,13 @@ export function PlayerBar() {
   const cur = pb.current;
   const pct = p.duration ? (p.currentTime / p.duration) * 100 : 0;
   const has = !!cur && p.ready;
+  const env = useEnvironment();
+  const [, tick] = useState(0);
+  useEffect(() => { const iv = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(iv); }, []);
+  const period = environment.currentPeriod();
   return (
     <footer className="player">
       <div className="player-track">
-        <div className={`cover ${cur?.thumbnailUrl ? "" : "empty"}`} style={cur?.thumbnailUrl ? { backgroundImage: `url(${cur.thumbnailUrl})` } : undefined} />
         <div className="meta">
           <div className="title" title={cur?.title}>{cur?.title ?? "Nada tocando"}</div>
           <div className="artist">
@@ -65,6 +72,14 @@ export function PlayerBar() {
           <span className="label">A seguir</span>
           <span className="value">{pb.upNext ? `${pb.upNext.title} · ${pb.upNext.artist}` : "—"}</span>
         </div>
+        <div className="env-quick">
+          <button className={`icon-btn ${env.lights ? "lit" : ""}`} onClick={() => environment.toggleLights()} title={env.lights ? "Apagar a luz do quarto (L)" : "Acender a luz do quarto (L)"} aria-label="Luz do quarto" aria-pressed={env.lights}>
+            <Icon name={env.lights ? "light" : "lightOff"} />
+          </button>
+          <button className="period-chip" onClick={() => ui.open("ambient")} title="Ambiente do quarto: período e horários">
+            <Icon name={period} size={15} /> {PERIOD_LABEL[period]}{env.mode === "auto" ? "" : " · fixo"}
+          </button>
+        </div>
         <label className="volume">
           <Icon name="volume" />
           <input
@@ -72,6 +87,9 @@ export function PlayerBar() {
             onChange={(e) => { player.setVolume(+e.target.value); backend.settingsSet("player.volume", +e.target.value).catch(() => {}); }}
           />
         </label>
+        <button className="room-enter" onClick={() => void room.enter()} title="Só o quarto, em tela cheia. Sair: Esc ou duplo clique (atalho: F11 ou Q)">
+          <Icon name="room" size={16} /> <span>Modo Quarto</span>
+        </button>
       </div>
     </footer>
   );

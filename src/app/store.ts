@@ -1,7 +1,7 @@
 /** Estado global mínimo da interface (sem lógica de recomendação aqui). */
 import { useSyncExternalStore } from "react";
 
-export type View = "now" | "queue" | "library" | "review" | "search" | "quick" | "history" | "settings";
+export type View = "now" | "queue" | "library" | "review" | "search" | "quick" | "history" | "ambient" | "settings";
 
 export interface UiState {
   view: View;

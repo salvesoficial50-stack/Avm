@@ -23,6 +23,7 @@ export function Nav() {
         </button>
       ))}
       <div className="nav-spacer" />
+
       <button className={`nav-btn ${active("settings") ? "on" : ""}`} title="Configurações" aria-label="Configurações" onClick={() => ui.open("settings")}>
         <Icon name="settings" />
       </button>

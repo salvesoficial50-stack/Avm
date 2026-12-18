@@ -1,21 +1,26 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 import { player, usePlayer } from "../player/youtube";
 import { isDesktop, backend } from "../platform/backend";
-import { sceneBridge } from "../scene/bridge";
-import { useUi } from "../app/store";
-
-/** Regras do YouTube: viewport do player com pelo menos 200×200 px, sem nada por cima. */
-export const MIN_PLAYER_PX = 200;
+import { sceneBridge, type TvScreen } from "../scene/bridge";
+import { baseSize, quadBounds, rectToQuadMatrix3d, YT_MIN_PX } from "../scene/framing";
 
 /**
- * Tela do player oficial do YouTube. Quando a tela da CRT na cena é grande o bastante (≥ 200×200 px)
- * e nada da interface a cobre, o player fica exatamente sobre ela; senão, numa moldura própria no canto.
+ * Player oficial do YouTube encaixado na tela da TV CRT.
+ *
+ * - Existe UM player só, criado uma vez e nunca movido no DOM (mover um iframe o recarrega):
+ *   trocar de modo, abrir painéis ou redimensionar só muda o transform deste elemento.
+ * - O elemento tem tamanho-base ≥ 200×200 px e é deformado (matrix3d) até coincidir com o quadrilátero
+ *   da tela em perspectiva; o enquadramento da câmera garante que esse quadrilátero tenha ≥ 200 px
+ *   de lado e que nenhuma parte da interface fique por cima.
+ * - Sem vídeo carregado, o player fica invisível e a TV 3D mostra a tela desligada.
+ * - Se a janela for pequena demais para a TV render 200 px (caso extremo), o player fica centrado
+ *   sobre a TV no tamanho mínimo, sem nunca ser reduzido abaixo do exigido.
  */
 export function Screen() {
   const host = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const p = usePlayer();
-  const ui = useUi();
-  const tv = useSyncExternalStore(sceneBridge.subscribe, sceneBridge.get);
+
   useEffect(() => {
     if (!isDesktop()) return;
     let cancelled = false;
@@ -25,23 +30,43 @@ export function Screen() {
     return () => { cancelled = true; player.unmount(); };
   }, []);
 
-  const css = getComputedStyle(document.documentElement);
-  const navW = parseFloat(css.getPropertyValue("--nav-w")) || 56;
-  const panelW = ui.panelOpen ? parseFloat(getComputedStyle(document.querySelector(".panel") ?? document.body).width) || 380 : 0;
-  const playerH = parseFloat(css.getPropertyValue("--player-h")) || 76;
-  const anchored = !!tv && tv.w >= MIN_PLAYER_PX && tv.h >= MIN_PLAYER_PX
-    && tv.x > navW + panelW + 4 && tv.y > 0 && tv.y + tv.h < window.innerHeight - playerH && tv.x + tv.w < window.innerWidth;
+  // segue a tela da TV a cada quadro, direto no DOM (sem re-render do React)
+  useEffect(() => {
+    const apply = (s: TvScreen | null) => {
+      const el = box.current;
+      if (!el) return;
+      if (!s) { el.style.visibility = "hidden"; return; }
+      el.style.visibility = "";
+      if (s.fits) {
+        const { w, h } = baseSize(s.quad);
+        const m = rectToQuadMatrix3d(w, h, s.quad);
+        if (m) {
+          el.style.width = `${w}px`;
+          el.style.height = `${h}px`;
+          el.style.transform = `matrix3d(${m.map((v) => v.toFixed(8)).join(",")})`;
+          el.dataset.fit = "tv";
+          return;
+        }
+      }
+      // fallback: tamanho mínimo, centrado na TV e dentro da área livre
+      const b = quadBounds(s.quad);
+      const w = Math.max(YT_MIN_PX * (4 / 3), b.w), h = Math.max(YT_MIN_PX, b.h);
+      const f = s.free;
+      const x = Math.min(Math.max(b.x + b.w / 2 - w / 2, f.x + 4), Math.max(f.x + 4, f.x + f.w - w - 4));
+      const y = Math.min(Math.max(b.y + b.h / 2 - h / 2, f.y + 4), Math.max(f.y + 4, f.y + f.h - h - 4));
+      el.style.width = `${w}px`;
+      el.style.height = `${h}px`;
+      el.style.transform = `translate(${x}px, ${y}px)`;
+      el.dataset.fit = "min";
+    };
+    apply(sceneBridge.get());
+    const off = sceneBridge.subscribe(() => apply(sceneBridge.get()));
+    return () => { off(); };
+  }, []);
 
   return (
-    <div
-      className={`screen ${anchored ? "anchored" : ""} ${p.videoId ? "on" : ""}`}
-      style={anchored ? { left: tv!.x, top: tv!.y, width: tv!.w, height: tv!.h } : undefined}
-      aria-label="Vídeo em reprodução"
-    >
-      <div className="screen-frame">
-        <div className="screen-video" ref={host} />
-        {!p.videoId && <div className="screen-idle">sem sinal</div>}
-      </div>
+    <div ref={box} className={`screen ${p.videoId ? "on" : ""}`} aria-label="Vídeo em reprodução na TV">
+      <div className="screen-video" ref={host} />
     </div>
   );
 }

@@ -71,7 +71,7 @@ export const player = {
     yt = new YT.Player(div, {
       width: "100%",
       height: "100%",
-      playerVars: { playsinline: 1, rel: 0, origin: window.location.origin, enablejsapi: 1, iv_load_policy: 3 },
+      playerVars: { playsinline: 1, rel: 0, origin: window.location.origin, enablejsapi: 1, iv_load_policy: 3, fs: 0 },
       events: {
         onReady: () => { yt.setVolume(initialVolume); set({ ready: true, volume: initialVolume }); },
         onStateChange: (e: any) => {

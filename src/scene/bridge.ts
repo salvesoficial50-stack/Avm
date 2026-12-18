@@ -1,13 +1,27 @@
-/** Ponte mínima cena → interface: retângulo da tela da TV em pixels CSS (relativo à área da cena). */
-export interface Rect { x: number; y: number; w: number; h: number; }
-let rect: Rect | null = null;
+/**
+ * Ponte mínima cena → interface: o quadrilátero da tela da TV em pixels CSS (relativo à cena),
+ * se o enquadramento conseguiu deixá-lo com o tamanho mínimo do player, e a área livre usada.
+ */
+import type { Pt, Rect } from "./framing";
+
+export interface TvScreen {
+  quad: Pt[]; // TL, TR, BR, BL
+  fits: boolean;
+  /** câmera ainda animando até o enquadramento */
+  settling: boolean;
+  free: Rect;
+}
+
+const near = (a: Pt[], b: Pt[]) => a.every((p, i) => Math.abs(p.x - b[i].x) < 0.05 && Math.abs(p.y - b[i].y) < 0.05);
+
+let cur: TvScreen | null = null;
 const subs = new Set<() => void>();
 export const sceneBridge = {
-  get: () => rect,
-  set(r: Rect | null) {
-    const same = r && rect && Math.abs(r.x - rect.x) < 0.5 && Math.abs(r.y - rect.y) < 0.5 && Math.abs(r.w - rect.w) < 0.5 && Math.abs(r.h - rect.h) < 0.5;
-    if (same || (!r && !rect)) return;
-    rect = r;
+  get: () => cur,
+  set(r: TvScreen | null) {
+    if (!r && !cur) return;
+    if (r && cur && r.fits === cur.fits && r.settling === cur.settling && near(r.quad, cur.quad)) return;
+    cur = r;
     subs.forEach((f) => f());
   },
   subscribe(f: () => void) { subs.add(f); return () => subs.delete(f); },

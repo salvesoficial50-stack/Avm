@@ -243,7 +243,7 @@ export function buildRoom(): RoomHandles {
   turntable.position.set(-0.05, consoleH, 0.0);
   consoleG.add(turntable);
   const tv = new THREE.Object3D();
-  tv.position.set(-0.72, benchH, minZ + 0.36);
+  tv.position.set(-0.78, benchH, minZ + 0.42);
   tv.rotation.y = -0.18;
   group.add(tv);
 
@@ -372,10 +372,10 @@ export function buildRoom(): RoomHandles {
   })();
   const term = new THREE.Group();
   term.add(box(0.3, 0.26, 0.28, m.black, 0, 0, 0));
-  const termScreen = plane(0.24, 0.18, ps1Material({ map: termTex, color: 0x000000, emissive: 0xffffff, emissiveMap: termTex, emissiveScale: neonEmissive }));
+  const termScreen = plane(0.24, 0.18, ps1Material({ map: termTex, color: 0x000000, emissive: 0xffffff, emissiveMap: termTex, emissiveScale: { value: 0.9 } })); // aparelho: não depende da luz do quarto
   termScreen.position.set(0, 0.13, 0.141);
   term.add(termScreen);
-  term.position.set(-1.25, benchH, minZ + 0.36);
+  term.position.set(-1.42, benchH, minZ + 0.36);
   term.rotation.y = 0.12;
   group.add(term);
 

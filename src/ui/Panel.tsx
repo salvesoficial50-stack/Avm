@@ -7,13 +7,14 @@ import { SearchView } from "./views/SearchView";
 import { HistoryView } from "./views/HistoryView";
 import { QuickView } from "./views/QuickView";
 import { QueueView } from "./views/QueueView";
+import { AmbientView } from "./views/AmbientView";
 
 const TITLES = {
   queue: "Fila", library: "Biblioteca", review: "Curtidas para revisar", search: "Pesquisa",
-  quick: "Escolhas Rápidas", history: "Histórico", settings: "Configurações", now: "",
+  quick: "Escolhas Rápidas", history: "Histórico", ambient: "Ambiente do quarto", settings: "Configurações", now: "",
 } as const;
 
-const VIEWS = { queue: QueueView, library: LibraryView, review: ReviewView, search: SearchView, quick: QuickView, history: HistoryView, settings: SettingsView } as const;
+const VIEWS = { queue: QueueView, library: LibraryView, review: ReviewView, search: SearchView, quick: QuickView, history: HistoryView, ambient: AmbientView, settings: SettingsView } as const;
 
 export function Panel() {
   const { view, panelOpen } = useUi();

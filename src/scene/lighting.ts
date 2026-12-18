@@ -63,8 +63,12 @@ export interface LightTargets {
 
 const sunDir = new THREE.Vector3();
 
-/** Aplica a mistura dos três estados. `pulse` (0..1) é a reação discreta à música (só quando tocando). */
-export function applyLighting(w: DayWeights, t: LightTargets, pulse = 0) {
+/**
+ * Aplica a mistura dos três estados. `pulse` (0..1) é a reação discreta à música (só quando tocando).
+ * `lights` (0..1) é o interruptor da iluminação ARTIFICIAL do quarto (luminária, neon interno, fita de LED,
+ * brilho da bancada). Céu, sol, cidade e a luz que entra pela janela seguem só o horário.
+ */
+export function applyLighting(w: DayWeights, t: LightTargets, pulse = 0, lights = 1) {
   mixColor(w, "skyTop", t.sky.uTop.value);
   mixColor(w, "skyHorizon", t.sky.uHorizon.value);
   mixColor(w, "sunColor", t.sky.uSunDisc.value).multiplyScalar(w.day + w.dusk * 1.2);
@@ -78,7 +82,8 @@ export function applyLighting(w: DayWeights, t: LightTargets, pulse = 0) {
   mixColor(w, "sunColor", globals.uSunColor.value).multiplyScalar(mixNum(w, "sunIntensity"));
   mixColor(w, "skyAmbient", globals.uSkyAmbient.value);
   mixColor(w, "groundAmbient", globals.uGroundAmbient.value);
-  mixColor(w, "interiorAmbient", globals.uInteriorAmbient.value);
+  // parte do ambiente interno é luz rebatida das lâmpadas: some quando elas apagam (mais perceptível à noite)
+  mixColor(w, "interiorAmbient", globals.uInteriorAmbient.value).multiplyScalar(1 - 0.55 * (1 - lights) * (w.night + w.dusk * 0.7));
   globals.uNight.value = w.night + w.dusk * 0.5;
 
   t.city.uniforms.uLit.value = mixNum(w, "cityLit");
@@ -87,9 +92,10 @@ export function applyLighting(w: DayWeights, t: LightTargets, pulse = 0) {
   t.city.neonScale.value = mixNum(w, "neon");
   t.city.streetScale.value = mixNum(w, "streets");
 
-  const lamp = mixNum(w, "lamp");
-  t.room.lampEmissive.value = 0.25 + lamp * 0.9;
-  t.room.ledEmissive.value = mixNum(w, "led");
+  // luminária: ligada pelo interruptor, independente do horário (de dia rende menos por causa do sol)
+  const lamp = lights * (0.55 + 0.45 * mixNum(w, "lamp"));
+  t.room.lampEmissive.value = 0.12 + lamp * 1.0;
+  t.room.ledEmissive.value = 0.06 + lights * mixNum(w, "led");
   for (const g of t.room.glassMaterials) g.uniforms.uOpacity.value = mixNum(w, "glassOpacity");
   const fill = mixNum(w, "cityFill");
 
@@ -100,8 +106,8 @@ export function applyLighting(w: DayWeights, t: LightTargets, pulse = 0) {
   set(1, t.room.lights.benchGlow, 0xff5a3a, 0.12 * t.room.ledEmissive.value + pulse * 0.1, 1.4); // equipamentos
   set(2, t.room.lights.cityFill, 0x6f9fd0, fill * 0.55, 4.2); // luz fria da cidade entrando pela janela
   set(3, t.room.lights.cityFill2, 0xd04090, fill * 0.55 * (w.night + w.dusk), 3.8); // reflexo dos letreiros
-  const neonK = 0.45 + 0.55 * (w.night + w.dusk);
-  t.room.neonEmissive.value = neonK;
+  const neonK = lights * (0.45 + 0.55 * (w.night + w.dusk));
+  t.room.neonEmissive.value = 0.07 + neonK; // tubos apagados ainda aparecem, escuros
   for (let i = 4; i < C.length; i++) C[i].setRGB(0, 0, 0);
   set(5, t.room.lights.neon, 0xff2e88, 0.75 * neonK, 2.6); // neon rosa interno
   set(6, t.room.lights.strip, 0x1ee8ff, 0.35 * neonK, 2.2); // fita de LED ciano
